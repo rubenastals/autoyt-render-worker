@@ -1,0 +1,51 @@
+"""Vast.ai serverless PyWorker for the autoyt.ai cloud render.
+
+Vast's start-server script clones this repository on every worker and runs `python -m worker`. This file only connects Vast's
+router to the render server that the worker image starts on 127.0.0.1:18000 (no render code, no keys: those are not here).
+
+- One route, /render: one part of a video per request, one part at a time per worker (allow_parallel_requests=False). A busy
+  worker answers 429 within max_queue_time, so Vast's client sends the part to another worker instead of waiting in line.
+- Workload: a part counts 100; the benchmark (a 3-second part baked into the image) counts 15, roughly its share of a real
+  ~1-minute part, so the measured speed matches what real parts need.
+- Ready when the render server logs RENDER_SERVER_READY; RENDER_SERVER_FATAL marks the worker broken (Vast restarts it).
+"""
+from vastai import BenchmarkConfig, HandlerConfig, LogActionConfig, Worker, WorkerConfig
+
+PART_WORKLOAD = 100.0
+BENCH_WORKLOAD = 15.0
+
+
+def workload(payload: dict) -> float:
+    if isinstance(payload, dict) and payload.get("bench"):
+        return BENCH_WORKLOAD
+    return PART_WORKLOAD
+
+
+worker_config = WorkerConfig(
+    model_server_url="http://127.0.0.1",
+    model_server_port=18000,
+    model_log_file="/var/log/render/server.log",
+    model_healthcheck_url="/health",
+    handlers=[
+        HandlerConfig(
+            route="/render",
+            allow_parallel_requests=False,
+            max_queue_time=10.0,
+            workload_calculator=workload,
+            benchmark_config=BenchmarkConfig(
+                generator=lambda: {"bench": True},
+                runs=2,
+                concurrency=1,
+                do_warmup=True,
+            ),
+        )
+    ],
+    log_action_config=LogActionConfig(
+        on_load=["RENDER_SERVER_READY"],
+        on_error=["RENDER_SERVER_FATAL", "Traceback (most recent call last):"],
+        on_info=["RENDER_INFO"],
+    ),
+)
+
+if __name__ == "__main__":
+    Worker(worker_config).run()

@@ -1,0 +1,1 @@
+# Vast start_server.sh installs the vastai SDK (Worker, WorkerConfig, ...) itself; nothing else is needed.
