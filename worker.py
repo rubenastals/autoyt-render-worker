@@ -5,8 +5,9 @@ router to the render server that the worker image starts on 127.0.0.1:18000 (no 
 
 - One route, /render: one part of a video per request, one part at a time per worker (allow_parallel_requests=False). A busy
   worker answers 429 within max_queue_time, so Vast's client sends the part to another worker instead of waiting in line.
-- Workload: a part counts 100; the benchmark (a 3-second part baked into the image) counts 15, roughly its share of a real
-  ~1-minute part, so the measured speed matches what real parts need.
+- Workload: a part counts 100. The benchmark is the 1-minute test part baked into the image (1080p footage + titles), which also
+  counts 100, so the speed Vast measures is a real part's: with the 3-second part Vast measured ~50 units/s for ~3.8 real, thought a
+  part took 2 s and queued a whole video on one worker instead of spreading it (2026-11-29).
 - Ready when the render server logs RENDER_SERVER_READY; RENDER_SERVER_FATAL marks the worker broken (Vast restarts it).
 """
 from vastai import BenchmarkConfig, HandlerConfig, LogActionConfig, Worker, WorkerConfig
@@ -34,10 +35,10 @@ worker_config = WorkerConfig(
             max_queue_time=10.0,
             workload_calculator=workload,
             benchmark_config=BenchmarkConfig(
-                generator=lambda: {"bench": True},
-                runs=2,
+                generator=lambda: {"bench": True, "seconds": 60},
+                runs=1,
                 concurrency=1,
-                do_warmup=True,
+                do_warmup=False,
             ),
         )
     ],
