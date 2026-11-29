@@ -16,7 +16,8 @@ BENCH_WORKLOAD = 15.0
 
 
 def workload(payload: dict) -> float:
-    if isinstance(payload, dict) and payload.get("bench"):
+    """the 3-second benchmark counts 15; a 1-minute test part (/selftest) and a real part count 100"""
+    if isinstance(payload, dict) and payload.get("bench") and int(payload.get("seconds") or 3) < 60:
         return BENCH_WORKLOAD
     return PART_WORKLOAD
 
